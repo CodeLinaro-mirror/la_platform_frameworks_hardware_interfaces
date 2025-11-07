@@ -18,19 +18,51 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-android_test {
-    name: "VtsVendorAtomJavaTest",
-    platform_apis: true,
-    srcs: [
-        "src/**/*.java",
-    ],
-    privileged: true,
+java_defaults {
+    name: "VtsVendorAtomJavaTestDefaults",
     static_libs: [
-        "junit",
-        "android.frameworks.stats-V2-java",
+        "android.frameworks.stats-V3-java",
+        "androidx.test.rules",
         "compatibility-device-util-axt",
+        "junit",
+        "libstatsconfigutils",
+        "stats_hal_flags_lib",
+        "statsdprotolite",
+        "truth",
     ],
     libs: [
         "android.test.runner.stubs.system",
     ],
+    platform_apis: true,
+    privileged: true,
+    certificate: "platform",
+    min_sdk_version: "30",
+    proto: {
+        type: "lite",
+        include_dirs: [
+            "external/protobuf/src",
+            "frameworks/proto_logging/stats",
+        ],
+    },
+}
+
+android_test {
+    name: "VtsVendorAtomJavaTest",
+    defaults: ["VtsVendorAtomJavaTestDefaults"],
+    srcs: [
+        "src/com/android/vts/istats/common/VtsVendorAtomJavaTestBase.java",
+        "src/com/android/vts/istats/vendoratom/VtsVendorAtomJavaTest.java",
+        ":stats_hal_test_protos",
+    ],
+}
+
+android_test {
+    name: "VtsVendorAtomNoPermissionsJavaTest",
+    defaults: ["VtsVendorAtomJavaTestDefaults"],
+    srcs: [
+        "src/com/android/vts/istats/common/VtsVendorAtomJavaTestBase.java",
+        "src/com/android/vts/istats/vendoratomnoperms/VtsVendorAtomJavaTest.java",
+        ":stats_hal_test_protos",
+    ],
+    manifest: "AndroidManifestNoPermission.xml",
 }
