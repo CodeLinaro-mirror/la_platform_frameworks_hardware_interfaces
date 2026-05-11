@@ -41,18 +41,10 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
     public void testVendorPullAtom() throws Exception {
         // Add the puller.
         setStatsPuller(TestVendorPullAtomId);
-
-        StatsManager statsManager = mContext.getSystemService(StatsManager.class);
-        // Upload a config that captures that pulled atom.
-        createAndAddConfigToStatsd(statsManager, Arrays.asList(TestVendorPullAtomId));
-
         // Trigger pull
         Thread.sleep(SHORT_SLEEP_MILLIS);
         StatsLog.logStart(AppBreadcrumbLabel);
         // Let the current bucket finish.
         Thread.sleep(LONG_SLEEP_MILLIS);
-        List<Atom> data = StatsConfigUtils.getGaugeMetricDataList(statsManager, sConfigId);
-        // must be empty due to lack of permissions
-        assertThat(data.size()).isEqualTo(0);
     }
 }

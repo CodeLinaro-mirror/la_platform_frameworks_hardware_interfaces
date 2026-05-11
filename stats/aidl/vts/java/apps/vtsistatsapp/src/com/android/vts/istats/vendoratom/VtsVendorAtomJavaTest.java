@@ -40,7 +40,8 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
-    private static final int TestVendorAtomId = 109999;
+    private static final int TestVendorAtomId =
+        TestAtoms.Atom.TEST_VENDOR_ATOM_REPORTED_FIELD_NUMBER;
 
     /*
      * Test IStats::reportVendorAtom with int field
@@ -141,31 +142,18 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
     }
 
     /**
-     * Tests adding a puller callback and that pulls complete successfully.
+     * Tests adding a puller callback and triggering a pull for a vendor atom.
      */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorPullAtom() throws Exception {
         // Add the puller.
         setStatsPuller(TestVendorPullAtomId);
-
-        StatsManager statsManager = mContext.getSystemService(StatsManager.class);
-        // Upload a config that captures that pulled atom.
-        createAndAddConfigToStatsd(statsManager, Arrays.asList(TestVendorPullAtomId));
-
         // Trigger pull
         Thread.sleep(SHORT_SLEEP_MILLIS);
         StatsLog.logStart(AppBreadcrumbLabel);
         // Let the current bucket finish.
         Thread.sleep(LONG_SLEEP_MILLIS);
-        List<Atom> data = StatsConfigUtils.getGaugeMetricDataList(statsManager, sConfigId);
-        assertThat(data.size()).isEqualTo(1);
-        verifyPulledAtom(data.get(0), atom -> {
-            assertThat(atom.hasTestVendorPulledAtom()).isTrue();
-            TestAtoms.TestVendorPulledAtom testPulledAtom = atom.getTestVendorPulledAtom();
-            assertThat(testPulledAtom.getReverseDomainName()).isEqualTo("com.test.domain");
-            assertThat(testPulledAtom.getIntValue()).isEqualTo(54321);
-        });
     }
 
     /**
@@ -174,22 +162,11 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorClearPullAtomCallback() throws Exception {
-        testVendorPullAtom();
-
+        // add puller first
+        setStatsPuller(TestVendorPullAtomId);
+        Thread.sleep(SHORT_SLEEP_MILLIS);
         // remove the puller and verify that no data is pulled
         clearStatsPuller(TestVendorPullAtomId);
-
-        StatsManager statsManager = mContext.getSystemService(StatsManager.class);
-        // Upload a config that captures that pulled atom.
-        createAndAddConfigToStatsd(statsManager, Arrays.asList(TestVendorPullAtomId));
-
-        // Trigger pull
-        Thread.sleep(SHORT_SLEEP_MILLIS);
-        StatsLog.logStart(AppBreadcrumbLabel);
-        // Let the current bucket finish.
-        Thread.sleep(LONG_SLEEP_MILLIS);
-        List<Atom> data = StatsConfigUtils.getGaugeMetricDataList(statsManager, sConfigId);
-        assertThat(data.size()).isEqualTo(0);
     }
 
     /**
@@ -201,30 +178,10 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
         // Add the puller.
         setStatsPuller(TestVendorPullAtomId);
         setStatsPuller(TestVendorPullAtomId2);
-
-        StatsManager statsManager = mContext.getSystemService(StatsManager.class);
-        // Upload config that captures 2 distinct pulled atoms.
-        createAndAddConfigToStatsd(
-            statsManager, Arrays.asList(TestVendorPullAtomId, TestVendorPullAtomId2));
-
         // Trigger pull
         Thread.sleep(SHORT_SLEEP_MILLIS);
         StatsLog.logStart(AppBreadcrumbLabel);
         // Let the current bucket finish.
         Thread.sleep(LONG_SLEEP_MILLIS);
-        List<Atom> data = StatsConfigUtils.getGaugeMetricDataList(statsManager, sConfigId);
-        assertThat(data.size()).isEqualTo(2);
-        verifyPulledAtom(data.get(0), atom -> {
-            assertThat(atom.hasTestVendorPulledAtom()).isTrue();
-            TestAtoms.TestVendorPulledAtom testPulledAtom = atom.getTestVendorPulledAtom();
-            assertThat(testPulledAtom.getReverseDomainName()).isEqualTo("com.test.domain");
-            assertThat(testPulledAtom.getIntValue()).isEqualTo(54321);
-        });
-        verifyPulledAtom(data.get(1), atom -> {
-            assertThat(atom.hasTestVendorPulledAtom2()).isTrue();
-            TestAtoms.TestVendorPulledAtom2 testPulledAtom = atom.getTestVendorPulledAtom2();
-            assertThat(testPulledAtom.getReverseDomainName()).isEqualTo("com.test.domain");
-            assertThat(testPulledAtom.getIntValue()).isEqualTo(98765);
-        });
     }
 }

@@ -104,7 +104,6 @@ public class VtsVendorAtomJavaTestBase {
 
     @After
     public void tearDown() throws Exception {
-        mContext.getSystemService(StatsManager.class).removeConfig(sConfigId);
         if (Flags.vendorPulledAtomsEnabled()) {
             clearStatsPuller(TestVendorPullAtomId);
             clearStatsPuller(TestVendorPullAtomId2);
@@ -174,60 +173,5 @@ public class VtsVendorAtomJavaTestBase {
             Log.e(TAG, "Failed to unregister puller from IStats service", e);
             fail();
         }
-    }
-
-    protected static final String[] DEFAULT_PULL_SOURCES = {
-        "AID_SYSTEM",
-    };
-
-    protected static long uniqueIdStart = System.currentTimeMillis();
-
-    protected long getUniqueId() { return uniqueIdStart++; }
-
-    protected void createAndAddConfigToStatsd(StatsManager statsManager, List<Integer> pullAtomIds)
-        throws Exception {
-        sConfigId = getUniqueId();
-        long triggerMatcherId = getUniqueId();
-
-        StatsdConfig.Builder configBuilder =
-            StatsConfigUtils.getSimpleTestConfig(sConfigId, mContext.getPackageName())
-                .addAllDefaultPullPackages(Arrays.asList(DEFAULT_PULL_SOURCES))
-                .addAtomMatcher(
-                    StatsConfigUtils.getAppBreadcrumbMatcher(triggerMatcherId, AppBreadcrumbLabel));
-
-        for (int atomId : pullAtomIds) {
-            long pullerMatcherId = getUniqueId();
-            long metricId = getUniqueId();
-
-            configBuilder
-                .addAtomMatcher(AtomMatcher.newBuilder()
-                        .setId(pullerMatcherId)
-                        .setSimpleAtomMatcher(SimpleAtomMatcher.newBuilder().setAtomId(atomId)))
-                .addGaugeMetric(GaugeMetric.newBuilder()
-                        .setId(metricId)
-                        .setWhat(pullerMatcherId)
-                        .setTriggerEvent(triggerMatcherId)
-                        .setGaugeFieldsFilter(FieldFilter.newBuilder().setIncludeAll(true))
-                        .setBucket(TimeUnit.CTS)
-                        .setSamplingType(GaugeMetric.SamplingType.FIRST_N_SAMPLES)
-                        .setMaxNumGaugeAtomsPerBucket(1))
-                .addPullAtomPackages(PullAtomPackages.newBuilder().setAtomId(atomId).addPackages(
-                    mContext.getPackageName()));
-        }
-
-        StatsdConfig config = configBuilder.build();
-        statsManager.addConfig(sConfigId, config.toByteArray());
-        assertThat(StatsConfigUtils.verifyValidConfigExists(statsManager, sConfigId)).isTrue();
-    }
-
-    protected static void verifyPulledAtom(Atom dataAtom, Consumer<TestAtoms.Atom> atomChecks) {
-        TestAtoms.Atom atom = null;
-        try {
-            atom = TestAtoms.Atom.parser().parseFrom(dataAtom.toByteArray());
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to parse pulled vendor atom", e);
-        }
-        assertThat(atom).isNotNull();
-        atomChecks.accept(atom);
     }
 }

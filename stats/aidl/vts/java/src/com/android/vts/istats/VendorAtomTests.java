@@ -26,6 +26,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 import android.vts.stats_hal.protos.TestAtoms;
 import com.android.compatibility.common.util.NonApiTest;
+import com.android.os.AtomsProto.Atom;
 import com.android.os.StatsLog.EventMetricData;
 import com.android.server.stats_hal.Flags;
 import com.android.tradefed.build.IBuildInfo;
@@ -33,45 +34,49 @@ import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.result.TestRunResult;
-import com.android.tradefed.testtype.DeviceTestCase;
+import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.CodedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 /* VTS test to verify IStats reportVendorAtom APIs. */
 @NonApiTest(exemptionReasons = {}, justification = "METRIC")
-public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
+@RunWith(DeviceJUnit4ClassRunner.class)
+public class VendorAtomTests extends BaseHostJUnit4Test implements IBuildReceiver {
     private static final String ISTATS_TEST_PKG = "com.android.vts.istats.vendoratom";
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
-        HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
+        HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
 
     private IBuildInfo mVtsBuild;
 
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
+    @Before
+    public void setUp() throws Exception {
         assertThat(mVtsBuild).isNotNull();
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
         Thread.sleep(AtomTestUtils.WAIT_TIME_LONG);
     }
 
-    @Override
-    protected void tearDown() throws Exception {
+    @After
+    public void tearDown() throws Exception {
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
-        super.tearDown();
     }
 
     @Override
@@ -79,6 +84,7 @@ public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
         mVtsBuild = buildInfo;
     }
 
+    @Test
     public void testReportVendorAtomWrongId() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), ISTATS_TEST_PKG, 1000);
@@ -86,6 +92,7 @@ public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
         assertThat(data).hasSize(0);
     }
 
+    @Test
     public void testReportVendorAtomInt() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
         ConfigUtils.uploadConfigForPushedAtom(
@@ -97,6 +104,7 @@ public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
         assertThat(vendorAtom.getIntValue()).isEqualTo(7);
     }
 
+    @Test
     public void testReportGenericVendorAtom() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), ISTATS_TEST_PKG,
@@ -108,6 +116,7 @@ public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
         assertThat(vendorAtom.getIntValue()).isEqualTo(77);
     }
 
+    @Test
     public void testReportVendorAtomRepeated() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
         ConfigUtils.uploadConfigForPushedAtom(
@@ -138,29 +147,82 @@ public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorPullAtom() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
+        ConfigUtils.uploadConfigForPulledAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_PULLED_ATOM_FIELD_NUMBER);
+
         runDeviceTestsOnVendorAtom(getDevice(), "testVendorPullAtom");
+
+        List<Atom> data = ReportUtils.getGaugeMetricAtoms(getDevice());
+        assertThat(data.size()).isEqualTo(1);
+        verifyPulledAtom(data.get(0), atom -> {
+            assertThat(atom.hasTestVendorPulledAtom()).isTrue();
+            TestAtoms.TestVendorPulledAtom testPulledAtom = atom.getTestVendorPulledAtom();
+            assertThat(testPulledAtom.getReverseDomainName()).isEqualTo("com.test.domain");
+            assertThat(testPulledAtom.getIntValue()).isEqualTo(54321);
+        });
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorClearPullAtomCallback() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
+        ConfigUtils.uploadConfigForPulledAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_PULLED_ATOM_FIELD_NUMBER);
+
         runDeviceTestsOnVendorAtom(getDevice(), "testVendorClearPullAtomCallback");
+
+        List<Atom> data = ReportUtils.getGaugeMetricAtoms(getDevice());
+        assertThat(data.size()).isEqualTo(0);
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorPullAtomPermissions() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
+        ConfigUtils.uploadConfigForPulledAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_PULLED_ATOM_FIELD_NUMBER);
+
         runDeviceTestsOnVendorAtom(
             getDevice(), "com.android.vts.istats.vendoratomnoperms", "testVendorPullAtom");
+
+        List<Atom> data = ReportUtils.getGaugeMetricAtoms(getDevice());
+        assertThat(data.size()).isEqualTo(0);
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testSingleCallbackForMultiplePullAtom() throws Exception {
         assertThat(isIStatsPresentOnDevice()).isTrue();
+        ConfigUtils.uploadConfigForPulledAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_PULLED_ATOM_FIELD_NUMBER);
+
         runDeviceTestsOnVendorAtom(getDevice(), "testSingleCallbackForMultiplePullAtom");
+
+        List<Atom> data = ReportUtils.getGaugeMetricAtoms(getDevice());
+        assertThat(data.size()).isEqualTo(1);
+        verifyPulledAtom(data.get(0), atom -> {
+            assertThat(atom.hasTestVendorPulledAtom()).isTrue();
+            TestAtoms.TestVendorPulledAtom testPulledAtom = atom.getTestVendorPulledAtom();
+            assertThat(testPulledAtom.getReverseDomainName()).isEqualTo("com.test.domain");
+            assertThat(testPulledAtom.getIntValue()).isEqualTo(54321);
+        });
+
+        ConfigUtils.removeConfig(getDevice());
+        ReportUtils.clearReports(getDevice());
+
+        ConfigUtils.uploadConfigForPulledAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_PULLED_ATOM2_FIELD_NUMBER);
+
+        runDeviceTestsOnVendorAtom(getDevice(), "testSingleCallbackForMultiplePullAtom");
+
+        data = ReportUtils.getGaugeMetricAtoms(getDevice());
+        assertThat(data.size()).isEqualTo(1);
+        verifyPulledAtom(data.get(0), atom -> {
+            assertThat(atom.hasTestVendorPulledAtom2()).isTrue();
+            TestAtoms.TestVendorPulledAtom2 testPulledAtom = atom.getTestVendorPulledAtom2();
+            assertThat(testPulledAtom.getReverseDomainName()).isEqualTo("com.test.domain");
+            assertThat(testPulledAtom.getIntValue()).isEqualTo(98765);
+        });
     }
 
     private boolean isIStatsPresentOnDevice() throws Exception {
@@ -220,5 +282,16 @@ public class VendorAtomTests extends DeviceTestCase implements IBuildReceiver {
         String packageName, String testMethodName) throws DeviceNotAvailableException {
         return DeviceUtils.runDeviceTests(
             device, packageName, ".VtsVendorAtomJavaTest", testMethodName);
+    }
+
+    protected static void verifyPulledAtom(Atom dataAtom, Consumer<TestAtoms.Atom> atomChecks) {
+        TestAtoms.Atom atom = null;
+        try {
+            atom = TestAtoms.Atom.parser().parseFrom(dataAtom.toByteArray());
+        } catch (Exception e) {
+            CLog.d("Failed to parse pulled vendor atom: " + e);
+        }
+        assertThat(atom).isNotNull();
+        atomChecks.accept(atom);
     }
 }

@@ -30,7 +30,6 @@ aidl_interface {
             enabled: true,
             additional_libs: [
                 "framework-annotations-lib",
-                "stats_hal_flags_lib",
             ],
         },
         ndk: {

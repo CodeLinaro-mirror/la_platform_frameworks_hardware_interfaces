@@ -6,5 +6,4 @@ flag {
     namespace: "statsd"
     description: "Adds IStats service support to log vendor pulled atoms"
     bug: "447079434"
-#    is_exported: true
 }
