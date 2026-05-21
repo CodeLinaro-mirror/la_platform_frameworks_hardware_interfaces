@@ -21,7 +21,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import android.app.StatsManager;
 import android.content.Context;
 import android.frameworks.stats.IStats;
 import android.frameworks.stats.IVendorPullAtomCallback;
@@ -165,6 +164,7 @@ public class VtsVendorAtomJavaTestBase {
 
     protected void clearStatsPuller(int atomTag) {
         try {
+            adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
             statsService.get().clearPullAtomCallback(atomTag);
         } catch (NoSuchElementException e) {
             Log.e(TAG, "Failed to get IStats service", e);
@@ -173,5 +173,10 @@ public class VtsVendorAtomJavaTestBase {
             Log.e(TAG, "Failed to unregister puller from IStats service", e);
             fail();
         }
+    }
+
+    protected static void adoptShellPermissionIdentity(String permission) {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(
+            permission);
     }
 }

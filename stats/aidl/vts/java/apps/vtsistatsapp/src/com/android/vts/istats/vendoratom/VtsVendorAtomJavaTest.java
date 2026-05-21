@@ -147,6 +147,7 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorPullAtom() throws Exception {
+        adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
         // Add the puller.
         setStatsPuller(TestVendorPullAtomId);
         // Trigger pull
@@ -162,6 +163,7 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testVendorClearPullAtomCallback() throws Exception {
+        adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
         // add puller first
         setStatsPuller(TestVendorPullAtomId);
         Thread.sleep(SHORT_SLEEP_MILLIS);
@@ -175,6 +177,7 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
     public void testSingleCallbackForMultiplePullAtom() throws Exception {
+        adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
         // Add the puller.
         setStatsPuller(TestVendorPullAtomId);
         setStatsPuller(TestVendorPullAtomId2);

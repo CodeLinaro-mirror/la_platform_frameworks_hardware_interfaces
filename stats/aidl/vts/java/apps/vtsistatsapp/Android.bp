@@ -22,6 +22,7 @@ java_defaults {
     name: "VtsVendorAtomJavaTestDefaults",
     static_libs: [
         "android.frameworks.stats-V3-java",
+        "androidx.core_core",
         "androidx.test.rules",
         "compatibility-device-util-axt",
         "junit",
