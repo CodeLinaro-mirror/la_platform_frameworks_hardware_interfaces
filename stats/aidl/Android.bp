@@ -40,6 +40,10 @@ aidl_interface {
                 "//apex_available:platform",
                 "com.android.virt",
             ],
+            gen_mockall: true,
+            additional_rustlibs: [
+                "libmockall",
+            ],
             enabled: true,
         },
     },
