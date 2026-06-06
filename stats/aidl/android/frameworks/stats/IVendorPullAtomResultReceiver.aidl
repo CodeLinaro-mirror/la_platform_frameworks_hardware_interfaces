@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,15 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package android.frameworks.displayservice@1.0;
 
-import IDisplayEventReceiver;
+package android.frameworks.stats;
 
-interface IDisplayService {
+import android.frameworks.stats.VendorPullAtomReturnCode;
+import android.frameworks.stats.VendorAtom;
+
+/**
+  * Binder interface to return result pulled atoms
+  */
+@VintfStability
+interface IVendorPullAtomResultReceiver  {
     /**
-     * Must create new receiver.
-     *
-     * @return receiver Receiver object.
+     * Indicate that a pull request for an atom is complete.
      */
-    getEventReceiver() generates(IDisplayEventReceiver receiver);
-};
+    oneway void pullFinished(int atomTag, VendorPullAtomReturnCode code, in List<VendorAtom> result);
+}

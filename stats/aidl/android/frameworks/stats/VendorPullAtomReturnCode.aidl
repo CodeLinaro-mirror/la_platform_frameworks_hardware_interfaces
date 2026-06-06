@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package android.frameworks.displayservice@1.0;
 
-interface IEventCallback {
+package android.frameworks.stats;
+
+/*
+ * Mimics packages/modules/StatsD/framework/java/android/app/StatsManager.java
+ * pull atom callback return codes
+ */
+@VintfStability
+@Backing(type="int")
+enum VendorPullAtomReturnCode {
     /**
-     * @param timestamp Nanoseconds since boot.
-     * @param count Vsync count.
+     * Value indicating that this pull was successful and that the result should be used.
      */
-    oneway onVsync(uint64_t timestamp, uint32_t count);
+    PULL_SUCCESS = 0,
 
     /**
-     * @param timestamp Nanoseconds since boot.
-     * @param connected Current state of hotplug.
+     * Value indicating that this pull was unsuccessful and that the result should not be used.
      */
-    oneway onHotplug(uint64_t timestamp, bool connected);
-};
+    PULL_SKIP = 1,
+}

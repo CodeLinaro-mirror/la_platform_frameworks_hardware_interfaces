@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,10 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package android.frameworks.displayservice@1.0;
 
-enum Status : uint32_t {
-    SUCCESS,
-    BAD_VALUE,
-    UNKNOWN,
-};
+package android.frameworks.stats;
+
+import android.frameworks.stats.VendorAtom;
+import android.frameworks.stats.IVendorPullAtomResultReceiver;
+
+/**
+  * Binder interface to pull atoms for the stats service.
+  */
+@VintfStability
+interface IVendorPullAtomCallback {
+    /**
+     * Initiate a request for a pull for an atom.
+     */
+    oneway void onPullAtom(int atomTag, IVendorPullAtomResultReceiver resultReceiver);
+}

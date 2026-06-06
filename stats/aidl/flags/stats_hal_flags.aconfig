@@ -1,0 +1,9 @@
+package: "com.android.server.stats_hal"
+container: "system"
+
+flag {
+    name: "vendor_pulled_atoms_enabled"
+    namespace: "statsd"
+    description: "Adds IStats service support to log vendor pulled atoms"
+    bug: "447079434"
+}

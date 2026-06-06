@@ -23,8 +23,7 @@ java_test_host {
     name: "VtsVendorAtomHostJavaTest",
     srcs: [
         "src/**/*.java",
-        "test_vendor_atom.proto",
-        ":libstats_atom_options_protos",
+        ":stats_hal_test_protos",
     ],
     test_suites: [
         "vts",
@@ -40,9 +39,13 @@ java_test_host {
     ],
     static_libs: [
         "cts-statsd-atom-host-test-utils",
+        "platform-test-annotations",
+        "stats_hal_flags_lib",
+        "flag-junit-host",
     ],
     device_common_data: [
         ":VtsVendorAtomJavaTest",
+        ":VtsVendorAtomNoPermissionsJavaTest",
     ],
     proto: {
         type: "full",
@@ -51,4 +54,13 @@ java_test_host {
             "frameworks/proto_logging/stats",
         ],
     },
+}
+
+filegroup {
+    name: "stats_hal_test_protos",
+    srcs: [
+        ":libstats_atom_options_protos",
+        ":libprotobuf-internal-descriptor-proto",
+        "protos/**/*.proto",
+    ],
 }

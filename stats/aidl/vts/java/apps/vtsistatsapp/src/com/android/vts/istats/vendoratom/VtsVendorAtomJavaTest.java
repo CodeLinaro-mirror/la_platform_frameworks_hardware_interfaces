@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Google LLC
+ * Copyright (C) 2023 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,59 +16,32 @@
 
 package com.android.vts.istats.vendoratom;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.fail;
 
-import android.frameworks.stats.IStats;
+import android.app.StatsManager;
 import android.frameworks.stats.VendorAtom;
 import android.frameworks.stats.VendorAtomValue;
 import android.os.RemoteException;
-import android.os.ServiceManager;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
+import android.util.StatsLog;
+import android.vts.stats_hal.protos.TestAtoms;
+import androidx.test.runner.AndroidJUnit4;
+import com.android.internal.os.statsdutils.StatsConfigUtils;
+import com.android.os.AtomsProto.Atom;
+import com.android.server.stats_hal.Flags;
+import com.android.vts.istats.common.VtsVendorAtomJavaTestBase;
+import java.util.Arrays;
+import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
-import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
 
-@RunWith(JUnit4.class)
-public class VtsVendorAtomJavaTest {
-    private static final String TAG = "VtsTest";
-    Optional<IStats> statsService;
-
-    private static final int TestVendorAtomId = 109999;
-
-    @Before
-    public void setUp() {
-        try {
-            final String[] instances = ServiceManager.getDeclaredInstances(IStats.DESCRIPTOR);
-            assertEquals(1, instances.length);
-            assertEquals(instances[0], "default");
-
-            final String instanceName = IStats.DESCRIPTOR + "/default";
-            if (!ServiceManager.isDeclared(instanceName)) {
-                Log.e(TAG, "IStats is not registered");
-                statsService = Optional.empty();
-            } else {
-                statsService = Optional.ofNullable(
-                    IStats.Stub.asInterface(ServiceManager.waitForDeclaredService(instanceName)));
-            }
-            assertTrue(statsService.isPresent());
-        } catch (SecurityException e) {
-            Log.e(TAG, "Failed to connect to IStats service", e);
-        } catch (NullPointerException e) {
-            Log.e(TAG, "Failed to connect to IStats service", e);
-        }
-        Log.i(TAG, "Setup done");
-    }
-
-    @Test
-    public void testIStatsPresent() {
-        assertTrue(statsService.isPresent());
-    }
+@RunWith(AndroidJUnit4.class)
+public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
+    private static final int TestVendorAtomId =
+        TestAtoms.Atom.TEST_VENDOR_ATOM_REPORTED_FIELD_NUMBER;
 
     /*
      * Test IStats::reportVendorAtom with int field
@@ -93,7 +66,8 @@ public class VtsVendorAtomJavaTest {
     }
 
     /*
-     * Test IStats::reportVendorAtom with wrong atom code - this event will be dropped.
+     * Test IStats::reportVendorAtom with wrong atom code - this event will be
+     * dropped.
      */
     @Test
     public void testReportVendorAtomWrongId() {
@@ -102,6 +76,28 @@ public class VtsVendorAtomJavaTest {
         atom.reverseDomainName = "com.test.domain";
         atom.values = new VendorAtomValue[1];
         atom.values[0] = VendorAtomValue.intValue(7);
+        try {
+            statsService.get().reportVendorAtom(atom);
+        } catch (NoSuchElementException e) {
+            Log.e(TAG, "Failed to get IStats service", e);
+            fail();
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to log atom to IStats service", e);
+            fail();
+        }
+    }
+
+    /*
+     * Test IStats::reportVendorAtom with generic vendor atom code - this event will
+     * be collected.
+     */
+    @Test
+    public void testReportGenericVendorAtom() {
+        VendorAtom atom = new VendorAtom();
+        atom.atomId = 349999; // TestGenericVendorAtomReported
+        atom.reverseDomainName = "com.test.domain";
+        atom.values = new VendorAtomValue[1];
+        atom.values[0] = VendorAtomValue.intValue(77);
         try {
             statsService.get().reportVendorAtom(atom);
         } catch (NoSuchElementException e) {
@@ -143,5 +139,52 @@ public class VtsVendorAtomJavaTest {
             Log.e(TAG, "Failed to log atom to IStats service", e);
             fail();
         }
+    }
+
+    /**
+     * Tests adding a puller callback and triggering a pull for a vendor atom.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
+    public void testVendorPullAtom() throws Exception {
+        adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
+        // Add the puller.
+        setStatsPuller(TestVendorPullAtomId);
+        // Trigger pull
+        Thread.sleep(SHORT_SLEEP_MILLIS);
+        StatsLog.logStart(AppBreadcrumbLabel);
+        // Let the current bucket finish.
+        Thread.sleep(LONG_SLEEP_MILLIS);
+    }
+
+    /**
+     * Tests removing a puller callback.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
+    public void testVendorClearPullAtomCallback() throws Exception {
+        adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
+        // add puller first
+        setStatsPuller(TestVendorPullAtomId);
+        Thread.sleep(SHORT_SLEEP_MILLIS);
+        // remove the puller and verify that no data is pulled
+        clearStatsPuller(TestVendorPullAtomId);
+    }
+
+    /**
+     * Tests support of single callback for multiple pulled atoms.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VENDOR_PULLED_ATOMS_ENABLED)
+    public void testSingleCallbackForMultiplePullAtom() throws Exception {
+        adoptShellPermissionIdentity("android.permission.REGISTER_STATS_PULL_ATOM");
+        // Add the puller.
+        setStatsPuller(TestVendorPullAtomId);
+        setStatsPuller(TestVendorPullAtomId2);
+        // Trigger pull
+        Thread.sleep(SHORT_SLEEP_MILLIS);
+        StatsLog.logStart(AppBreadcrumbLabel);
+        // Let the current bucket finish.
+        Thread.sleep(LONG_SLEEP_MILLIS);
     }
 }

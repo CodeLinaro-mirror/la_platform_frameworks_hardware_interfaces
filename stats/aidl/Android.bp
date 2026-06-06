@@ -28,11 +28,22 @@ aidl_interface {
         },
         java: {
             enabled: true,
+            additional_libs: [
+                "framework-annotations-lib",
+            ],
         },
         ndk: {
             enabled: true,
         },
         rust: {
+            apex_available: [
+                "//apex_available:platform",
+                "com.android.virt",
+            ],
+            gen_mockall: true,
+            additional_rustlibs: [
+                "libmockall",
+            ],
             enabled: true,
         },
     },
@@ -48,5 +59,29 @@ aidl_interface {
 
     ],
     host_supported: true,
-    frozen: true,
+    frozen: false,
+}
+
+aconfig_declarations {
+    name: "stats_hal_flags",
+    package: "com.android.server.stats_hal",
+    container: "system",
+    exportable: true,
+    srcs: [
+        "flags/stats_hal_flags.aconfig",
+    ],
+}
+
+java_aconfig_library {
+    name: "stats_hal_flags_lib",
+    aconfig_declarations: "stats_hal_flags",
+    host_supported: true,
+    defaults: ["framework-minus-apex-aconfig-java-defaults"],
+}
+
+cc_aconfig_library {
+    name: "stats_hal_flags_lib_cc",
+    aconfig_declarations: "stats_hal_flags",
+    host_supported: true,
+    defaults: ["framework-minus-apex-aconfig-java-defaults"],
 }
