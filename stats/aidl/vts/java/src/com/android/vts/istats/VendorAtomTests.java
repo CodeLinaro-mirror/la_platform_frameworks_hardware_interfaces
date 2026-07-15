@@ -294,4 +294,53 @@ public class VendorAtomTests extends BaseHostJUnit4Test implements IBuildReceive
         assertThat(atom).isNotNull();
         atomChecks.accept(atom);
     }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ADD_TIMESTAMP_TO_VENDOR_ATOM)
+    public void testReportVendorAtomWithTimestamp() throws Exception {
+        assertThat(isIStatsPresentOnDevice()).isTrue();
+        ConfigUtils.uploadConfigForPushedAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_ATOM_REPORTED_FIELD_NUMBER);
+
+        long startTimeNs = getDeviceElapsedNanos();
+
+        List<EventMetricData> data = runVendorAtomDeviceTests("testReportVendorAtomWithTimestamp");
+        assertThat(data).hasSize(1);
+
+        long loggedTimestampNs = data.get(0).getElapsedTimestampNanos();
+
+        // Assert that the timestamp was backdated (older than start time)
+        assertThat(loggedTimestampNs).isLessThan(startTimeNs);
+        // And it should be reasonably close to startTimeNs - 5s.
+        assertThat(loggedTimestampNs).isGreaterThan(startTimeNs - 10000000000L);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ADD_TIMESTAMP_TO_VENDOR_ATOM)
+    public void testReportVendorAtomWithFutureTimestamp() throws Exception {
+        assertThat(isIStatsPresentOnDevice()).isTrue();
+        ConfigUtils.uploadConfigForPushedAtom(
+            getDevice(), ISTATS_TEST_PKG, TestAtoms.Atom.TEST_VENDOR_ATOM_REPORTED_FIELD_NUMBER);
+
+        long startTimeNs = getDeviceElapsedNanos();
+
+        List<EventMetricData> data =
+            runVendorAtomDeviceTests("testReportVendorAtomWithFutureTimestamp");
+        assertThat(data).hasSize(1);
+
+        long loggedTimestampNs = data.get(0).getElapsedTimestampNanos();
+
+        // The future timestamp was set to now + 100s on device.
+        // It should have been ignored, so the logged timestamp should be close to when the test
+        // ran.
+        assertThat(loggedTimestampNs).isGreaterThan(startTimeNs);
+        assertThat(loggedTimestampNs).isLessThan(startTimeNs + 100000000000L);
+    }
+
+    private long getDeviceElapsedNanos() throws Exception {
+        String uptime = getDevice().executeShellCommand("cat /proc/uptime").trim();
+        String[] parts = uptime.split("\\s+");
+        double uptimeSec = Double.parseDouble(parts[0]);
+        return (long) (uptimeSec * 1_000_000_000L);
+    }
 }

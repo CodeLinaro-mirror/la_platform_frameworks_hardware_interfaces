@@ -7,3 +7,10 @@ flag {
     description: "Adds IStats service support to log vendor pulled atoms"
     bug: "447079434"
 }
+
+flag {
+    name: "add_timestamp_to_vendor_atom"
+    namespace: "statsd"
+    description: "Gates the usage of timestampNanos in VendorAtom"
+    bug: "518090378"
+}
