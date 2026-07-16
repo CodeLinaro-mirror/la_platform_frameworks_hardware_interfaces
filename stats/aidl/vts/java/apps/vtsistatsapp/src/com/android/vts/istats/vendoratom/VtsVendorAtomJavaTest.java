@@ -23,6 +23,7 @@ import android.app.StatsManager;
 import android.frameworks.stats.VendorAtom;
 import android.frameworks.stats.VendorAtomValue;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
 import android.util.StatsLog;
@@ -186,5 +187,56 @@ public class VtsVendorAtomJavaTest extends VtsVendorAtomJavaTestBase {
         StatsLog.logStart(AppBreadcrumbLabel);
         // Let the current bucket finish.
         Thread.sleep(LONG_SLEEP_MILLIS);
+    }
+
+    /*
+     * Test IStats::reportVendorAtom with timestamp
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ADD_TIMESTAMP_TO_VENDOR_ATOM)
+    public void testReportVendorAtomWithTimestamp() {
+        VendorAtom atom = new VendorAtom();
+        atom.atomId = TestVendorAtomId;
+        atom.reverseDomainName = "com.test.domain";
+        atom.values = new VendorAtomValue[1];
+        atom.values[0] = VendorAtomValue.intValue(7);
+        // Set timestamp to 5 seconds ago.
+        atom.timestampNanos = SystemClock.elapsedRealtimeNanos() - 5000000000L;
+
+        try {
+            statsService.get().reportVendorAtom(atom);
+        } catch (NoSuchElementException e) {
+            Log.e(TAG, "Failed to get IStats service", e);
+            fail();
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to log atom to IStats service", e);
+            fail();
+        }
+    }
+
+    /*
+     * Test IStats::reportVendorAtom with future timestamp
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ADD_TIMESTAMP_TO_VENDOR_ATOM)
+    public void testReportVendorAtomWithFutureTimestamp() {
+        VendorAtom atom = new VendorAtom();
+        atom.atomId = TestVendorAtomId;
+        atom.reverseDomainName = "com.test.domain";
+        atom.values = new VendorAtomValue[1];
+        atom.values[0] = VendorAtomValue.intValue(7);
+        // Set timestamp in the future.
+        atom.timestampNanos =
+            SystemClock.elapsedRealtimeNanos() + 1000000000000L; // 1000s in future
+
+        try {
+            statsService.get().reportVendorAtom(atom);
+        } catch (NoSuchElementException e) {
+            Log.e(TAG, "Failed to get IStats service", e);
+            fail();
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to log atom to IStats service", e);
+            fail();
+        }
     }
 }

@@ -90,4 +90,18 @@ parcelable VendorAtom {
     * Vector of annotations associated with VendorAtom
     */
     @nullable Annotation[] atomAnnotations;
+
+    /**
+     * Timestamp in elapsed realtime nanoseconds when the atom was logged.
+     *
+     * This API is only meant to be used for atoms logged while the CPU is asleep
+     * (e.g. atoms from ambient domains). Most atoms should not override the default timestamp.
+     *
+     * The timestamp should represent elapsed realtime since boot (CLOCK_BOOTTIME)
+     * in nanoseconds. This corresponds to SystemClock.elapsedRealtimeNanos().
+     *
+     * The timestamp must not be in the future. If the timestamp is in the future, the
+     * API has no effect and the default, which is current elapsed realtime, is used.
+     */
+    long timestampNanos = 0;
 }
